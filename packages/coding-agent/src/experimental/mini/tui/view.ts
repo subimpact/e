@@ -380,7 +380,9 @@ function toAuthSelectorProviders(accounts: readonly ProviderAccount[]): AuthSele
 		id: account.id,
 		name: account.name,
 		authType: account.authType,
-		...(account.configured ? { status: { type: account.authType, source: account.source ?? "configured" } } : {}),
+		...(account.configured
+			? { status: { kind: "configured" as const, type: account.authType, source: account.source ?? "configured" } }
+			: {}),
 	}));
 }
 
