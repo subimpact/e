@@ -24,6 +24,8 @@ export interface BashExecutionMessage {
 	cancelled: boolean;
 	truncated: boolean;
 	fullOutputPath?: string;
+	/** Why the full output could not be saved, when it was truncated. */
+	fullOutputError?: string;
 	timestamp: number;
 	excludeFromContext?: boolean;
 }
