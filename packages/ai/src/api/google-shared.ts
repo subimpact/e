@@ -547,6 +547,8 @@ export function mapStopReason(reason: FinishReason): StopReason {
 		case FinishReason.NO_IMAGE:
 			return "error";
 		default: {
+			// @google/genai 2.32.0 has no FinishReason.MALFORMED_RESPONSE; Gemini still sends it as a transient error stop (#12622).
+			if ((reason as string) === "MALFORMED_RESPONSE") return "error";
 			const _exhaustive: never = reason;
 			throw new Error(`Unhandled stop reason: ${_exhaustive}`);
 		}
