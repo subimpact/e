@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [0.100.9] - 2026-12-01
+
+### Changed
+
+- The `ant-ling` provider defaults to `Ling-3.1-flash` and offers the models.dev Ling 3.x models; the retired Ling 2.6 and Ring 2.6 models are gone (upstream 9627ebab8).
+
 ### Fixed
 
 - `/login` reports a stored credential that does not resolve as not configured (upstream #12454).
@@ -19,6 +25,8 @@
 - Exported HTML keeps `$` characters (upstream #12609).
 - The `/bug` hint is reworded (upstream e3c632633).
 - Docs: `thinkingLevelMap` xhigh and max are clarified, and terminal-setup explains how to reset the terminal after the process was killed (upstream #12435, #12554, #12601).
+- TUI: Markdown after an unclosed currency dollar sign is kept, synthetic right-click paste in Tabby on Windows is skipped, URLs over 8192 characters are not emitted as OSC 8 hyperlinks, and Kitty image IDs stay within the signed 32-bit range and append without a full redraw in regular mode (upstream #12472, #12473, #12475, #12596, #12597).
+- Provider fixes bundled from e's `ai` package: replayed Responses tool calls carry status `completed`; Google prompt blocks are reported apart from incomplete streams; non-strict Anthropic tools keep their declared schema dialect; "request rate increased too quickly" errors and OpenRouter empty stops with a failing native finish reason are retried, and `finish_reason: "error"` is classified in the retry classifier; context overflow patterns no longer match inside longer identifiers; Bedrock models with a flat `reasoning_effort` get the models.dev effort values, and earlier reasoning is no longer sent to Bedrock Kimi K3; Claude thinking-off support comes from the Anthropic models.dev entry; shut down or retired OpenAI, Groq, Mistral, Together and Qwen Token Plan models are removed. See `packages/ai/CHANGELOG.md`.
 
 ## [0.100.8] - 2026-11-24
 

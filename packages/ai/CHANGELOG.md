@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.100.9] - 2026-12-01
+
 ### Changed
 
 - The `ant-ling` provider maps the models.dev Ling 3.x models instead of a hardcoded list, replacing the retired Ling 2.6 and Ring 2.6 models; the default is `Ling-3.1-flash`. The deprecated `ant-ling` thinking format still works (upstream 9627ebab8, 1e7bc7213).
