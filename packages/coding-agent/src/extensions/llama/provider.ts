@@ -38,8 +38,7 @@ function modelIsSelectable(model: LlamaModelInfo, routerAutoload: boolean): bool
 	if (model.status.value === "loaded") return true;
 	// llama.cpp reports idle-slept models as "sleeping"; requests wake them automatically.
 	if (model.status.value === "sleeping") return true;
-	// Unloaded presets are routable only when llama.cpp router autoload can load them on first use.
-	return routerAutoload && model.status.value === "unloaded" && !model.status.failed && model.source === "preset";
+	return routerAutoload && model.status.value === "unloaded" && !model.status.failed;
 }
 
 async function routerAutoloadEnabled(
@@ -47,7 +46,7 @@ async function routerAutoloadEnabled(
 	catalog: readonly LlamaModelInfo[],
 	signal: AbortSignal,
 ): Promise<boolean> {
-	if (!catalog.some((model) => model.status.value === "unloaded" && model.source === "preset")) return false;
+	if (!catalog.some((model) => model.status.value === "unloaded")) return false;
 	try {
 		return (await client.props({ signal })).models_autoload === true;
 	} catch {
