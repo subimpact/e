@@ -191,7 +191,8 @@ describe("builtin providers", () => {
 			["github-copilot", "claude-opus-5.5"],
 			["github-copilot", "claude-opus-4.8"],
 			["github-copilot", "kimi-k3"],
-			["deepseek", "deepseek-v4-pro"],
+			// #12658
+			["deepseek", "deepseek-flash"],
 			["openrouter", "openai/gpt-5.6-terra"],
 		] as const;
 		const unsupported = [
@@ -203,7 +204,8 @@ describe("builtin providers", () => {
 			["opencode", "gpt-5.2"],
 			["opencode", "claude-sonnet-4-5"],
 			["github-copilot", "claude-sonnet-4.6"],
-			["deepseek", "deepseek-flash"],
+			// #12658
+			["deepseek", "deepseek-v4-pro"],
 			["openrouter", "anthropic/claude-opus-5"],
 			["openrouter", "moonshotai/kimi-k3"],
 			["openrouter", "openai/gpt-5.6-terra:batch"],
