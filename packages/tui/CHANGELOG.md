@@ -4,6 +4,10 @@
 
 ### Fixed
 
+- Input: prefilled fields put the cursor after the text, `setValue` is an undo step, and shifted, CSI-u and Shift+Backspace/Delete keys decode (upstream 35b9817da, 1baa42441, 84eddd7bb, 8dfd53c83).
+- The quote colour stays after list bullets inside blockquotes (upstream be59c5cff).
+- 256 colours are used under GNU screen even with an inherited COLORTERM (upstream d87e3273f).
+- `@` file autocomplete ends fd options with `--`, so a query that starts with a hyphen is not read as an option (upstream 4c13cc004).
 - Markdown after an unclosed currency dollar sign is kept (upstream #12472).
 - Synthetic right-click paste in Tabby on Windows is skipped (upstream #12473).
 - URLs over 8192 characters are not emitted as OSC 8 hyperlinks (upstream #12475).

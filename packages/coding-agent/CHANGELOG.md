@@ -2,6 +2,21 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- Tree navigation summarizes the selected prompt (upstream 12a7ca7ee).
+- A custom session directory is kept across resume, new session and fork instead of guessed from paths; the resume command names a session file outside the session directory by its path (upstream 9063e9d1f, a67fa4f20).
+- The exit after a lost terminal cleans up and explains itself (upstream 402b2134e).
+- Windows bash commands are passed in an environment variable, so Git Bash does not cut long commands (upstream 4b9d057f0).
+- A prompt sent while another prompt starts a run is queued into that run (upstream c0b022eb1).
+- llama.cpp: unloaded models show in `/model` when autoload is on, and their `context_length` is used (upstream b1f64e128, 7fd39454b).
+- Shift+Backspace and Shift+Delete, and shifted or CSI-u printable keys, work in `/tree` search (upstream 84eddd7bb, 8dfd53c83).
+- Skills copy their name and description, so SKILL.md text is not retained (upstream fad055892).
+- `auth print --model` resolves keys from the environment and models.json (upstream e1efbcd64).
+- Project packages with `autoload: false` are not installed or update-checked over global packages (upstream c789be953).
+- A keybindings.json that cannot be parsed shows a warning (upstream 2fffbca54).
+- cross-spawn is 7.1.2 for GHSA-ghv9-86vm-4v8m (upstream 21c0fea6e).
+
 ## [0.100.9] - 2026-12-01
 
 ### Changed

@@ -2,6 +2,21 @@
 
 ## [Unreleased]
 
+### Added
+
+- OpenCode Zen, OpenCode Go and Baseten decision (classifier) models from models.dev, on the existing `typesafe-system-one` API (upstream f6b8d974f, 1a6fcaeb0). They stay inert catalog entries.
+
+### Fixed
+
+- GitHub Copilot `reasoning_opaque` is replayed in openai-completions, and `reasoning_details` signatures are kept (upstream ede8bdca0, a9ee7a358, 7bfc17716).
+- Retried "upstream SSE stream failed" gateway errors, Bedrock "Too many tokens" throttling and native Google `MALFORMED_RESPONSE` stops; OpenRouter empty-stop retries are limited to `MALFORMED_RESPONSE` (upstream e67240c1f, 84975815b, db5ee1b18, 4bd98dd63). The Google part is ported without the @google/genai 3.x bump.
+- URL-safe base64 Google thought signatures are kept on replay (upstream 5531da4d6).
+- The OpenCode Go body size limit is detected as context overflow (upstream e2e8a4fb2).
+- Groq gets non-strict tools; DeepSeek mid-conversation system messages stay in place for Flash, not V4 Pro (upstream 4240517b5, f9570df6c).
+- The OAuth loopback callback server closes browser connections left open (upstream 268d21d13).
+- The Bedrock adapter rejects a custom fetch instead of ignoring it (upstream d4464a67e).
+- Catalog tests and the OpenCode default follow models removed from the live catalog (upstream a5b95c121, 007601739, 255dfbaa1, 9c05332cf, e5b8f2764, d17d71a29).
+
 ## [0.100.9] - 2026-12-01
 
 ### Changed
