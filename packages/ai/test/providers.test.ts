@@ -202,7 +202,7 @@ describe("builtin providers", () => {
 			["anthropic", "claude-sonnet-4-6"],
 			["google", "gemini-2.5-pro"],
 			["opencode", "gpt-5.2"],
-			["opencode", "claude-sonnet-4-5"],
+			["opencode", "claude-sonnet-4-6"],
 			["github-copilot", "claude-sonnet-4.6"],
 			// #12658
 			["deepseek", "deepseek-v4-pro"],
