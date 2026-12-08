@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.100.10] - 2026-12-08
+
 ### Added
 
 - OpenCode Zen, OpenCode Go and Baseten decision (classifier) models from models.dev, on the existing `typesafe-system-one` API (upstream f6b8d974f, 1a6fcaeb0). They stay inert catalog entries.

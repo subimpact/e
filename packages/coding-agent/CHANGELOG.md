@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+## [0.100.10] - 2026-12-08
+
+### Changed
+
+- The default `opencode` model is `kimi-k3.1-pro`, because `kimi-k2.7-code` left the catalog (upstream a5b95c121).
+- The bundled model catalog follows models.dev as of 2026-12-06. New entries include MiniMax-M4 (MiniMax, OpenCode Go), GLM-5.4 (Baseten, OpenCode Go, Qwen Token Plan, Mistral), Step-5 (OpenCode Go, Together) and Amazon Ergo 1.0 on Bedrock. Entries that left models.dev are gone, among them Anthropic `claude-sonnet-4-5`, the Google Vertex Gemini 2.5 models, `kimi-k2.7-code` on OpenCode and OpenCode Go, and Qwen Token Plan `glm-5`, `kimi-k2.5` and `MiniMax-M2.5`.
+
 ### Fixed
 
 - Tree navigation summarizes the selected prompt (upstream 12a7ca7ee).
@@ -16,6 +23,9 @@
 - Project packages with `autoload: false` are not installed or update-checked over global packages (upstream c789be953).
 - A keybindings.json that cannot be parsed shows a warning (upstream 2fffbca54).
 - cross-spawn is 7.1.2 for GHSA-ghv9-86vm-4v8m (upstream 21c0fea6e).
+- Docs: the skills docs say that the `allowed-tools` field is parsed but ignored, and the llama.cpp setup guide is simpler (upstream #12784, #12005).
+- TUI: prefilled input fields put the cursor after the text, `Input.setValue` is an undo step, the quote colour stays after list bullets inside blockquotes, 256 colours are used under GNU screen even with an inherited COLORTERM, and `@` file autocomplete ends fd options with `--` (upstream 35b9817da, 1baa42441, be59c5cff, d87e3273f, 4c13cc004).
+- Provider fixes bundled from e's `ai` package: OpenCode Zen, OpenCode Go and Baseten decision (classifier) models are inert catalog entries; GitHub Copilot `reasoning_opaque` is replayed and `reasoning_details` signatures are kept; "upstream SSE stream failed" gateway errors, Bedrock "Too many tokens" throttling and native Google `MALFORMED_RESPONSE` stops are retried, and OpenRouter empty-stop retries are limited to `MALFORMED_RESPONSE`; URL-safe base64 Google thought signatures are kept on replay; the OpenCode Go body size limit is detected as context overflow; Groq gets non-strict tools; DeepSeek mid-conversation system messages stay in place for Flash only; the OAuth loopback callback server closes browser connections left open; the Bedrock adapter rejects a custom fetch instead of ignoring it. See `packages/ai/CHANGELOG.md`.
 
 ## [0.100.9] - 2026-12-01
 

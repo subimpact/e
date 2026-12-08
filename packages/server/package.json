@@ -1,6 +1,6 @@
 {
 	"name": "@earendil-works/pi-server",
-	"version": "0.100.9",
+	"version": "0.100.10",
 	"description": "experimental server package for pi",
 	"type": "module",
 	"main": "./dist/index.js",
