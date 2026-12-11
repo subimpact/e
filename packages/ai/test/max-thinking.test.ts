@@ -76,6 +76,7 @@ describe("max thinking level", () => {
 		"gpt-6.1-terra",
 		"gpt-6.2-astra",
 		"gpt-6.2-sol",
+		"gpt-6.3-astra",
 	] as const)("sends max to the Codex Responses API for %s", async (modelId) => {
 		const model = getModel("openai-codex", modelId)!;
 		const context = normalizeContext({
