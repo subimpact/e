@@ -5,9 +5,11 @@ import {
 	type ClassifierModel,
 	isModelType,
 	type Model,
+	type OpenAICompletionsCompat,
 	type Provider,
 	type ProviderStreamOptions,
 	type RefreshModelsContext,
+	type ThinkingLevelMap,
 } from "@earendil-works/pi-ai";
 import { llamaCppClassifyApi } from "@earendil-works/pi-ai/api/llama-cpp-classify.lazy";
 import { stream, streamSimple } from "@earendil-works/pi-ai/compat";
@@ -103,35 +105,79 @@ function toPiClassifierModel(
 	};
 }
 
+/** The fields of a chat model that say whether it thinks and how Pi asks for it. */
+interface LlamaThinking {
+	reasoning: boolean;
+	thinkingLevelMap?: ThinkingLevelMap;
+	compat: Pick<OpenAICompletionsCompat, "supportsReasoningEffort" | "thinkingFormat">;
+}
+
+const NO_THINKING: LlamaThinking = { reasoning: false, compat: { supportsReasoningEffort: false } };
+
+/** Pi's thinking levels above `off`, spelled as llama.cpp's `reasoning_effort` values. */
+const EFFORT_LEVELS = ["minimal", "low", "medium", "high", "xhigh", "max"] as const;
+
+/**
+ * How a model thinks, read from its `/props`. A template that renders distinct effort levels gets
+ * exactly those levels, sent as top-level `reasoning_effort`; llama.cpp passes it to the template
+ * and turns thinking off for "none". A template that only reads `enable_thinking` gets on and off
+ * through `chat_template_kwargs`. llama.cpp reports no capability for that, so the template text
+ * is searched. Older servers report no effort levels, so their thinking models also take this path.
+ */
+function thinkingFromProps(props: LlamaServerProps): LlamaThinking {
+	const levels = props.chat_template_caps?.reasoning_effort_levels ?? [];
+	if (EFFORT_LEVELS.some((level) => levels.includes(level))) {
+		const thinkingLevelMap: ThinkingLevelMap = { off: "none" };
+		for (const level of EFFORT_LEVELS) thinkingLevelMap[level] = levels.includes(level) ? level : null;
+		return { reasoning: true, thinkingLevelMap, compat: { supportsReasoningEffort: true, thinkingFormat: "openai" } };
+	}
+	if (props.chat_template?.includes("enable_thinking")) {
+		return {
+			reasoning: true,
+			thinkingLevelMap: { off: "off", minimal: null, low: null, medium: "medium", high: null, xhigh: null },
+			compat: { supportsReasoningEffort: false, thinkingFormat: "qwen-chat-template" },
+		};
+	}
+	return NO_THINKING;
+}
+
+/** The thinking fields of a stored catalog entry. */
+function storedThinking(model: Model<"openai-completions">): LlamaThinking {
+	return {
+		reasoning: model.reasoning,
+		...(model.thinkingLevelMap && { thinkingLevelMap: model.thinkingLevelMap }),
+		compat: {
+			supportsReasoningEffort: model.compat?.supportsReasoningEffort ?? false,
+			...(model.compat?.thinkingFormat && { thinkingFormat: model.compat.thinkingFormat }),
+		},
+	};
+}
+
 function toPiModel(
 	model: LlamaModelInfo,
 	serverUrl: string,
-	props?: LlamaServerProps,
+	thinking: LlamaThinking = NO_THINKING,
 	cachedContextWindow?: number,
 ): Model<"openai-completions"> {
 	const contextWindow = contextWindowOf(model, cachedContextWindow);
-	const reasoning = props?.chat_template?.includes("enable_thinking") === true;
 	return {
 		id: model.id,
 		name: model.id,
 		api: "openai-completions",
 		provider: LLAMA_PROVIDER_ID,
 		baseUrl: llamaInferenceUrl(serverUrl),
-		reasoning,
-		...(reasoning && {
-			thinkingLevelMap: { off: "off", minimal: null, low: null, medium: "medium", high: null, xhigh: null },
-		}),
+		reasoning: thinking.reasoning,
+		...(thinking.thinkingLevelMap && { thinkingLevelMap: thinking.thinkingLevelMap }),
 		input: model.architecture?.input_modalities?.includes("image") ? ["text", "image"] : ["text"],
 		cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
 		contextWindow,
 		maxTokens: contextWindow,
 		compat: {
 			supportsStore: false,
-			supportsReasoningEffort: false,
 			supportsUsageInStreaming: true,
 			supportsStrictMode: false,
 			maxTokensField: "max_tokens",
-			...(reasoning && { thinkingFormat: "qwen-chat-template" }),
+			...thinking.compat,
 		},
 	};
 }
@@ -207,6 +253,7 @@ export function createLlamaProvider(): LlamaProviderController {
 		getAllModels: () => [...models, ...classifiers],
 		refreshModels: async (context: RefreshModelsContext): Promise<void> => {
 			const cachedContextWindows = new Map<string, number>();
+			const cachedThinking = new Map<string, LlamaThinking>();
 			if (context.stored) {
 				const stored = context.stored.models.filter((model) => model.provider === LLAMA_PROVIDER_ID);
 				const restored = stored.filter(
@@ -220,6 +267,7 @@ export function createLlamaProvider(): LlamaProviderController {
 				for (const model of [...restored, ...restoredClassifiers]) {
 					cachedContextWindows.set(model.id, model.contextWindow);
 				}
+				for (const model of restored) cachedThinking.set(model.id, storedThinking(model));
 				if (
 					!(await context.publish({
 						update: () => {
@@ -243,15 +291,18 @@ export function createLlamaProvider(): LlamaProviderController {
 			const routerAutoload = await routerAutoloadEnabled(client, catalog, context.signal);
 			if (context.signal.aborted) return;
 			const selectable = catalog.filter((model) => modelIsSelectable(model, routerAutoload));
+			// Loaded and sleeping models report their chat template without loading anything: a sleeping
+			// model answers `/props` from the props it cached when it fell asleep, and stays asleep. Unloaded
+			// models would have to load, so they keep the thinking support found while they last ran (#10702).
 			const refreshed = await Promise.all(
 				selectable.map(async (model) => {
-					const cachedContextWindow = cachedContextWindows.get(model.id);
-					// Only loaded models expose their template without side effects. Unloaded autoload presets
-					// would need to be loaded, while querying sleeping models may wake them. Those models remain
-					// unclassified until they are loaded or woken and a later catalog refresh discovers them.
-					if (model.status.value !== "loaded") return toPiModel(model, serverUrl, undefined, cachedContextWindow);
-					const props = await client.props({ model: model.id, signal: context.signal });
-					return toPiModel(model, serverUrl, props, cachedContextWindow);
+					const { id, status } = model;
+					const cachedContextWindow = cachedContextWindows.get(id);
+					if (status.value !== "loaded" && status.value !== "sleeping") {
+						return toPiModel(model, serverUrl, cachedThinking.get(id), cachedContextWindow);
+					}
+					const props = await client.props({ model: id, signal: context.signal });
+					return toPiModel(model, serverUrl, thinkingFromProps(props), cachedContextWindow);
 				}),
 			);
 			const refreshedClassifiers = selectable.map((model) =>

@@ -103,6 +103,15 @@ Loaded and sleeping models appear in `/model`. Sleeping models wake automaticall
 
 If the router disconnects, `/llama` shows **Retry** and **Close**. Retry reconnects and refreshes model state without replaying the interrupted operation.
 
+## Thinking levels
+
+Pi reads each model's thinking support from its chat template, through the router's `/props`:
+
+- If the template renders distinct reasoning effort levels, `/thinking` offers exactly those levels and Pi sends the choice as `reasoning_effort`. Qwen3.8, for example, offers `low`, `medium`, and `xhigh`. Off sends `none`. llama.cpp reports these levels in `chat_template_caps.reasoning_effort_levels` since [ggml-org/llama.cpp#31271](https://github.com/ggml-org/llama.cpp/pull/31271).
+- If the template reads only `enable_thinking`, or the server is too old to report levels, `/thinking` offers off and medium, which turn thinking off and on.
+
+Loaded and sleeping models report their template; asking does not wake a sleeping model. An unloaded model keeps the thinking levels Pi found while it last ran. A model that never ran since Pi first connected has no thinking levels until it is loaded and the catalog refreshes.
+
 ## Classification
 
 Every model listed for chat is also listed as a classifier model with the same ID and the `llama-cpp-classify` API. Classifier models answer typed `choice`, `bool`, and `score` questions about JSON state, like TypeSafe's Jev models. Both are inert catalog entries in Pi: Pi cannot invoke them; scripts that need `classify()` do not run in Pi. See [Classifier models](models.md#use-classifier-models).
