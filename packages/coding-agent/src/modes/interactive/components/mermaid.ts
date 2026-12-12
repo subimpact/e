@@ -69,7 +69,10 @@ export function createMermaidMarkdownTransformer(options: MermaidTransformerOpti
 		if (
 			mode === "off" ||
 			context.messageType === "assistant-thinking" ||
-			(context.isStreaming && mode !== "streaming")
+			(context.isStreaming && mode !== "streaming") ||
+			// A Mermaid block names the language in its fence, so text without the word has none. The lex below covers
+			// the whole message and runs on every frame while it streams.
+			!/mermaid/i.test(markdown)
 		) {
 			return markdown;
 		}
