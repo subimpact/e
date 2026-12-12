@@ -2,6 +2,16 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- llama.cpp: the model catalog refreshes from `LLAMA_BASE_URL` without a stored credential (upstream #12903).
+- The exported HTML session header counts all usage (upstream #12763).
+- Cache miss detection compares the model IDs that the server reports (upstream #13024).
+- Extension, resource and file-mutation paths are deduplicated by real path and platform casing (upstream #13027).
+- `@` file completion inserts plain paths, and the tools keep a leading `@` in a path, so paths such as `@scope/pkg` resolve (upstream #13028).
+- Mermaid rendering skips text that has no Mermaid block (upstream #13056).
+- The Radius default model is `deepseek-v4.1-flash`, because `balanced` left the catalog (upstream 12efcedeb).
+
 ## [0.100.10] - 2026-12-08
 
 ### Changed

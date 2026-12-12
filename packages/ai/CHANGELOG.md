@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+### Added
+
+- GPT-6.3 Astra for OpenAI and OpenAI Codex (upstream 03808d77c).
+
+### Fixed
+
+- Qwen Token Plan: thinking can be turned off, and toggle-only thinking is capped (upstream #13023).
+- Catalog tests use models that models.dev still lists (upstream 66a6359c8, 0483b4a8b, b178f4d37, 7175d0663, 49f07ad83, 25e80e2cc).
+
 ## [0.100.10] - 2026-12-08
 
 ### Added

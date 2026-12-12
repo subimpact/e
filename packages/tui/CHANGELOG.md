@@ -4,6 +4,12 @@
 
 ### Fixed
 
+- Box-drawing characters use the simple width fast path (upstream #12883).
+- Wrap, truncate and compositing skip `Intl.Segmenter` for standalone characters (upstream #12990).
+- Regular-mode frames reuse unchanged rows above the screen (upstream #12991).
+- The editor forgets a removed completion trigger on submit, replaced text, history and undo (upstream 9a8fec8ad).
+- Cursor movement and rendering share one cached editor layout (upstream #13054).
+- Editor and Input keep at most 1,000 undo steps (upstream #13059).
 - Input: prefilled fields put the cursor after the text, `setValue` is an undo step, and shifted, CSI-u and Shift+Backspace/Delete keys decode (upstream 35b9817da, 1baa42441, 84eddd7bb, 8dfd53c83).
 - The quote colour stays after list bullets inside blockquotes (upstream be59c5cff).
 - 256 colours are used under GNU screen even with an inherited COLORTERM (upstream d87e3273f).
