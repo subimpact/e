@@ -85,6 +85,7 @@ export type CacheWarmingMode = (typeof CACHE_WARMING_MODES)[number];
 export interface MarkdownSettings {
 	codeBlockIndent?: string; // default: "  "
 	mermaid?: MermaidRenderingMode; // default: "streaming"
+	showLinkUrls?: boolean; // default: false
 }
 
 export interface WarningSettings {
@@ -1502,6 +1503,17 @@ export class SettingsManager {
 		this.globalSettings.markdown ??= {};
 		this.globalSettings.markdown.mermaid = mode;
 		this.markModified("markdown", "mermaid");
+		this.save();
+	}
+
+	getShowLinkUrls(): boolean {
+		return this.settings.markdown?.showLinkUrls ?? false;
+	}
+
+	setShowLinkUrls(show: boolean): void {
+		this.globalSettings.markdown ??= {};
+		this.globalSettings.markdown.showLinkUrls = show;
+		this.markModified("markdown", "showLinkUrls");
 		this.save();
 	}
 
