@@ -10,6 +10,9 @@
 
 - Qwen Token Plan: thinking can be turned off, and toggle-only thinking is capped (upstream #13023).
 - Catalog tests use models that models.dev still lists (upstream 66a6359c8, 0483b4a8b, b178f4d37, 7175d0663, 49f07ad83, 25e80e2cc).
+- Google: @google/genai 3.6.1; xhigh works on Gemini 4 Hydrogen and Neon, new finish reasons end as errors, Vertex Gemini 2.5 Flash-Lite uses its own thinking budgets (upstream 001ffff32).
+- `onResponse` also reports HTTP error responses of SDK-based providers, once for each failed attempt (upstream #12502).
+- Anthropic, Mistral, OpenAI Codex and pi-messages decode server-sent events in linear time (upstream #12451).
 
 ## [0.100.10] - 2026-12-08
 

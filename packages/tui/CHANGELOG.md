@@ -39,10 +39,14 @@
 - Enter on a Tab menu for an absolute path no longer submits (upstream #12312).
 - The SIGTSTP listener stays tied to terminal ownership (upstream #12339).
 - Repeated prompts move to the front of editor history instead of duplicating (upstream #12370).
+- A width error still restores the terminal when its debug log cannot be written (upstream #12452).
+- Pastes and terminal replies split across many chunks are read in linear time (upstream #12451).
+- Markdown styles only links that the terminal can open; other links show as plain text with their target (upstream 119d5c9e1).
 
 ### Added
 
 - Added `Box.setPaddingX(...)` and `Text.setPaddingX(...)` (ported from upstream #10557).
+- `MarkdownTheme.resolveLink` and `MarkdownTheme.showLinkUrls` (upstream 119d5c9e1).
 
 ### Fixed
 

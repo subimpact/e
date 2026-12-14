@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- `streamProxy` and the Node.js text line reader read long lines in linear time (upstream #12451).
+
 ## [0.99.2] - 2026-09-30
 
 ## [0.99.1] - 2026-09-29

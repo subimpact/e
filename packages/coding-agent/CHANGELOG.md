@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- `markdown.showLinkUrls` setting and `/settings` toggle: print link targets after link text, also when the terminal makes links clickable (upstream 119d5c9e1).
+
 ### Fixed
 
 - llama.cpp: the model catalog refreshes from `LLAMA_BASE_URL` without a stored credential (upstream #12903).
@@ -11,6 +15,13 @@
 - `@` file completion inserts plain paths, and the tools keep a leading `@` in a path, so paths such as `@scope/pkg` resolve (upstream #13028).
 - Mermaid rendering skips text that has no Mermaid block (upstream #13056).
 - The Radius default model is `deepseek-v4.1-flash`, because `balanced` left the catalog (upstream 12efcedeb).
+- `/login` shows a stored key that does not resolve, for example a failing `!command`, as `stored key did not resolve`, and saving the same `!command` again runs it again (upstream 713563870).
+- A full, over-quota or unwritable temp directory no longer crashes e: bash output keeps its in-memory tail and says why the full output was not saved, and Ctrl+G and `/share` report the error (upstream #12452, #12461).
+- `after_provider_response` also fires for HTTP error responses and retried attempts (upstream #12502).
+- Session files, RPC JSONL and the llama.cpp model event stream read long lines in linear time (upstream #12451).
+- llama.cpp: `/thinking` offers the effort levels that the chat template renders and sends them with `enable_thinking` in `chat_template_kwargs`, and sleeping and unloaded models keep their thinking support (upstream #12992, #12994).
+- Markdown links to files resolve against the session working directory, and links that point nowhere show as plain text (upstream 119d5c9e1).
+- minimatch 11.0.9 (GHSA-c859-jr93-m5j4) (upstream 1808cda60).
 
 ## [0.100.10] - 2026-12-08
 
