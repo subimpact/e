@@ -2,9 +2,15 @@
 
 ## [Unreleased]
 
+## [0.100.11] - 2026-12-15
+
 ### Added
 
 - `markdown.showLinkUrls` setting and `/settings` toggle: print link targets after link text, also when the terminal makes links clickable (upstream 119d5c9e1).
+
+### Changed
+
+- The bundled model catalog follows models.dev as of 2026-12-13. New entries include GPT-6.3 Astra (OpenAI, OpenAI Codex, Azure, Bedrock, GitHub Copilot, OpenCode, Radius, Vercel AI Gateway), GLM-5.4 on Bedrock, `kimi-k3.1-pro` on Qwen Token Plan, `mimo-v2.6-pro-ultraspeed` on Xiaomi Token Plan, Muse Ember 1.1 (Meta, OpenCode, Vercel AI Gateway) and Fireworks spot routers. Entries that left models.dev are gone, among them OpenAI and Azure `gpt-5`, `gpt-5-mini`, `gpt-5-nano`, `gpt-5-pro`, `o3` and `o3-pro`, the Radius `balanced`, `cheap` and `precise` models, GitHub Copilot `gemini-4-argon` and `kimi-k3`, OpenCode `claude-sonnet-4-5`, and z.ai `glm-4.7`, `glm-5-turbo` and `glm-5.2`.
 
 ### Fixed
 
@@ -22,6 +28,8 @@
 - llama.cpp: `/thinking` offers the effort levels that the chat template renders and sends them with `enable_thinking` in `chat_template_kwargs`, and sleeping and unloaded models keep their thinking support (upstream #12992, #12994).
 - Markdown links to files resolve against the session working directory, and links that point nowhere show as plain text (upstream 119d5c9e1).
 - minimatch 11.0.9 (GHSA-c859-jr93-m5j4) (upstream 1808cda60).
+- TUI: box-drawing characters use the simple width fast path, wrap, truncate and compositing skip `Intl.Segmenter` for standalone characters, regular-mode frames reuse unchanged rows above the screen, the editor forgets a removed completion trigger, cursor movement and rendering share one cached editor layout, and Editor and Input keep at most 1,000 undo steps (upstream #12883, #12990, #12991, 9a8fec8ad, #13054, #13059).
+- Provider fixes bundled from e's `ai` package: GPT-6.3 Astra for OpenAI and OpenAI Codex; Qwen Token Plan thinking can be turned off and toggle-only thinking is capped; Google uses @google/genai 3.6.1, xhigh works on Gemini 4 Hydrogen and Neon, new finish reasons end as errors, and Vertex Gemini 2.5 Flash-Lite uses its own thinking budgets; `onResponse` also reports HTTP error responses of SDK-based providers; Anthropic, Mistral, OpenAI Codex and pi-messages decode server-sent events in linear time. See `packages/ai/CHANGELOG.md`.
 
 ## [0.100.10] - 2026-12-08
 

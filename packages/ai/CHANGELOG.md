@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.100.11] - 2026-12-15
+
 ### Added
 
 - GPT-6.3 Astra for OpenAI and OpenAI Codex (upstream 03808d77c).
