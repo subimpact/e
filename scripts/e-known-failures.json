@@ -1,0 +1,53 @@
+{
+	"schema": "e-known-failures/v1",
+	"entries": [
+		{
+			"id": "packages/coding-agent/test/config.test.ts > detectInstallMethod > does not self-update when npm install path is not writable",
+			"class": "root-eacces",
+			"reason": "chmodSync(packageDir, 0o500) at line 471; root passes accessSync W_OK, so a self-update command is still returned",
+			"since": "2026-12-15"
+		},
+		{
+			"id": "packages/coding-agent/test/experimental-remote-runtime.test.ts > experimental durable server composition > composes management attachment with Session service hydration",
+			"class": "catalog-drift",
+			"reason": "test pins anthropic claude-sonnet-4-5 (experimental-remote-runtime.test.ts line 34), which left models.dev, so the model state stays null",
+			"since": "2026-12-06"
+		},
+		{
+			"id": "packages/coding-agent/test/experimental-remote-runtime.test.ts > experimental durable server composition > fences superseded attachment hydration by attachment generation",
+			"class": "catalog-drift",
+			"reason": "test pins anthropic claude-sonnet-4-5 (experimental-remote-runtime.test.ts line 34), which left models.dev, so the model state stays null",
+			"since": "2026-12-06"
+		},
+		{
+			"id": "packages/coding-agent/test/experimental-remote-runtime.test.ts > experimental durable server composition > hydrates and updates the Models service across concurrent framed clients",
+			"class": "catalog-drift",
+			"reason": "test pins anthropic claude-sonnet-4-5 (experimental-remote-runtime.test.ts line 34), which left models.dev, so the model state stays null",
+			"since": "2026-12-06"
+		},
+		{
+			"id": "packages/coding-agent/test/session-manager/file-operations.test.ts > SessionManager session file creation > does not keep an entry in memory when creating the file fails",
+			"class": "root-eacces",
+			"reason": "chmodSync(sessionDir, 0o555) at line 578; root can still create the file, so appendMessage does not throw",
+			"since": "2026-12-15"
+		},
+		{
+			"id": "packages/coding-agent/test/session-manager/file-operations.test.ts > SessionManager session file creation > does not keep an entry in memory when writing it fails",
+			"class": "root-eacces",
+			"reason": "chmodSync(file, 0o444) at line 559; root can still write the file, so appendMessage does not throw",
+			"since": "2026-12-15"
+		},
+		{
+			"id": "packages/coding-agent/test/tools.test.ts > Coding Agent Tools > edit tool > should include EACCES for read-only files",
+			"class": "root-eacces",
+			"reason": "chmodSync(testFile, 0o444) at line 444; root can still edit the file, so no EACCES error",
+			"since": "2026-12-15"
+		},
+		{
+			"id": "packages/coding-agent/test/tools.test.ts > Coding Agent Tools > edit tool > should include EACCES in diff preview for unreadable files",
+			"class": "root-eacces",
+			"reason": "chmodSync(unreadableFile, 0o222) at line 483; root can still read the file, so no EACCES error",
+			"since": "2026-12-15"
+		}
+	]
+}
