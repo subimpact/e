@@ -4,6 +4,10 @@
 //
 // Exit codes: 0 no new failure, 1 new failure or suite error, 2 invalid known file or bad usage,
 // 3 preflight refusal, 4 build failed.
+//
+// As root, the test units run without cap_dac_override and cap_dac_read_search (through capsh), so root gets
+// the permission errors that the tests expect. A unit with a new failure is rerun once. The whole run has
+// a time budget, so the report is always written before an outer timeout kills the process.
 
 import { spawn } from "node:child_process";
 import {
@@ -23,13 +27,23 @@ import { performance } from "node:perf_hooks";
 import { fileURLToPath } from "node:url";
 import {
 	analyseUnit,
+	budgetNotRunMessage,
 	buildReport,
 	buildTestSummary,
+	CAP_DROP_CAPABILITIES,
+	CAPSH_FALLBACKS,
+	capEffDacCleared,
 	compareFailures,
 	discoverUnits,
 	findGitOperation,
 	findOnPath,
+	mergeRerun,
+	parseCliArgs,
+	rerunAllowed,
+	UNIT_TIMEOUT_MS,
+	unitTimeout,
 	validateKnownFailures,
+	wrapForCapDrop,
 	writeReportAtomic,
 } from "./e-verify-lib.mjs";
 
@@ -38,32 +52,15 @@ const ARTIFACTS = join(ROOT, ".artifacts");
 const REPORT_PATH = join(ARTIFACTS, "verify-report.json");
 const BUILD_LOG_PATH = join(ARTIFACTS, "verify-build.log");
 const KNOWN_PATH = join(ROOT, "scripts", "e-known-failures.json");
-const UNIT_TIMEOUT_MS = 20 * 60 * 1000;
+const PROBE_TIMEOUT_MS = 30 * 1000;
 const PRINT_LIMIT = 50;
 
 const EXIT = { ok: 0, failure: 1, usage: 2, preflight: 3, build: 4 };
 
-function parseArgs(argv) {
-	const options = { strict: false, skipBuild: false, logPath: join(ARTIFACTS, "verify-test.log"), help: false };
-	for (let index = 0; index < argv.length; index++) {
-		const arg = argv[index];
-		if (arg === "--strict") options.strict = true;
-		else if (arg === "--skip-build") options.skipBuild = true;
-		else if (arg === "--help" || arg === "-h") options.help = true;
-		else if (arg === "--log") {
-			const value = argv[++index];
-			if (!value) throw new Error("--log needs a path");
-			options.logPath = resolve(value);
-		} else if (arg.startsWith("--log=")) options.logPath = resolve(arg.slice("--log=".length));
-		else throw new Error(`unknown option ${arg}`);
-	}
-	return options;
-}
-
-const USAGE = "usage: node scripts/e-verify.mjs [--strict] [--skip-build] [--log <path>]";
+const USAGE = "usage: node scripts/e-verify.mjs [--strict] [--skip-build] [--log <path>] [--budget <seconds>]";
 
 // Run one command in its own process group. Output (stdout and stderr together) goes to the log and is returned.
-function runCommand({ command, cwd, env, logPath, timeoutMs, onChild }) {
+function runCommand({ command, cwd, env, logPath, timeoutMs, budgetLimited = false, onChild }) {
 	return new Promise((resolvePromise) => {
 		const chunks = [];
 		let timedOut = false;
@@ -74,7 +71,7 @@ function runCommand({ command, cwd, env, logPath, timeoutMs, onChild }) {
 			settled = true;
 			if (timer) clearTimeout(timer);
 			onChild?.(null);
-			resolvePromise({ output: Buffer.concat(chunks).toString("utf8"), ...result });
+			resolvePromise({ output: Buffer.concat(chunks).toString("utf8"), budgetLimited, ...result });
 		};
 		let child;
 		try {
@@ -191,8 +188,11 @@ async function main() {
 	const startedAt = new Date().toISOString();
 	const state = {
 		steps: [],
-		known: { listed: 0, failed: 0, fixed: [], new: [] },
+		known: { listed: 0, failed: 0, fixed: [], new: [], flaky: [] },
 		workspaces: [],
+		capDrop: null,
+		reruns: [],
+		rerunSkipped: null,
 		skipBuild: false,
 		commit: "unknown",
 		testSummary: null,
@@ -224,7 +224,7 @@ async function main() {
 		let options;
 		const preflightStart = performance.now();
 		try {
-			options = parseArgs(process.argv.slice(2));
+			options = parseCliArgs(process.argv.slice(2), { defaultLogPath: join(ARTIFACTS, "verify-test.log") });
 		} catch (error) {
 			finishStep("preflight", preflightStart, false, `bad usage: ${error.message}`);
 			exitCode = EXIT.usage;
@@ -269,6 +269,29 @@ async function main() {
 			headline = `REFUSED (exit 3): ${missing}`;
 			return;
 		}
+		// Root ignores file modes. As root, the test units run without two capabilities (see E-VERIFY.md).
+		let capsh = null;
+		if (process.getuid?.() === 0) {
+			capsh =
+				findOnPath(["capsh"], process.env.PATH) ?? CAPSH_FALLBACKS.find((candidate) => existsSync(candidate)) ?? null;
+			let refusal = capsh ? null : "running as root needs capsh (libcap2-bin)";
+			if (capsh) {
+				const probe = await runCommand({
+					command: [capsh, `--drop=${CAP_DROP_CAPABILITIES.join(",")}`, "--", "-c", "exec cat /proc/self/status"],
+					cwd: ROOT,
+					env: process.env,
+					timeoutMs: PROBE_TIMEOUT_MS,
+				});
+				if (probe.exit !== 0 || capEffDacCleared(probe.output) !== true) refusal = "root permission drop did not work";
+			}
+			if (refusal) {
+				finishStep("preflight", preflightStart, false, refusal);
+				exitCode = EXIT.preflight;
+				headline = `REFUSED (exit 3): ${refusal}`;
+				return;
+			}
+			state.capDrop = [...CAP_DROP_CAPABILITIES];
+		}
 		let entries;
 		try {
 			const validation = validateKnownFailures(JSON.parse(readFileSync(KNOWN_PATH, "utf8")));
@@ -283,6 +306,7 @@ async function main() {
 		}
 		state.known.listed = entries.length;
 		finishStep("preflight", preflightStart, true, "clean");
+		const remainingMs = () => options.budget * 1000 - performance.now();
 
 		// Build.
 		if (!options.skipBuild) {
@@ -291,17 +315,24 @@ async function main() {
 			mkdirSync(ARTIFACTS, { recursive: true });
 			closeSync(openSync(BUILD_LOG_PATH, "w"));
 			console.log("e-verify: build:offline ...");
-			const build = await runCommand({
-				command: ["npm", "run", "build:offline"],
-				cwd: ROOT,
-				env: process.env,
-				logPath: BUILD_LOG_PATH,
-				onChild: (child) => {
-					activeChild = child;
-				},
-			});
+			const buildTimeout = unitTimeout(remainingMs(), UNIT_TIMEOUT_MS);
+			const build = buildTimeout.canStart
+				? await runCommand({
+						command: ["npm", "run", "build:offline"],
+						cwd: ROOT,
+						env: process.env,
+						logPath: BUILD_LOG_PATH,
+						timeoutMs: buildTimeout.timeoutMs,
+						budgetLimited: buildTimeout.budgetLimited,
+						onChild: (child) => {
+							activeChild = child;
+						},
+					})
+				: { exit: null, signal: null, timedOut: false, spawnError: budgetNotRunMessage(options.budget) };
 			if (build.exit !== 0) {
-				const detail = build.spawnError ?? (build.exit === null ? `signal ${build.signal}` : `exit ${build.exit}`);
+				const detail = build.timedOut
+					? `timed out${build.budgetLimited ? " at the time budget" : ""}`
+					: (build.spawnError ?? (build.exit === null ? `signal ${build.signal}` : `exit ${build.exit}`));
 				const summary = `build:offline failed (${detail})`;
 				finishStep("build", buildStart, false, summary);
 				exitCode = EXIT.build;
@@ -335,13 +366,22 @@ async function main() {
 			units = [];
 		}
 		let counter = 0;
-		for (const unit of units) {
+		// One run of one unit, first run or rerun. As root, the command goes through capsh.
+		const executeUnit = async (unit, label) => {
 			const unitStart = performance.now();
 			if (interrupted) {
-				results.push(
-					analyseUnit(unit, { exit: null, spawnError: `not run, interrupted by ${interrupted}`, output: "" }),
-				);
-				continue;
+				return {
+					result: analyseUnit(unit, { exit: null, spawnError: `not run, interrupted by ${interrupted}`, output: "" }),
+					seconds: 0,
+				};
+			}
+			const timeout = unitTimeout(remainingMs(), UNIT_TIMEOUT_MS);
+			if (!timeout.canStart) {
+				appendFileSync(options.logPath, `\n===== ${label}: not run, time budget of ${options.budget}s reached =====\n`);
+				return {
+					result: analyseUnit(unit, { exit: null, spawnError: budgetNotRunMessage(options.budget), output: "" }),
+					seconds: 0,
+				};
 			}
 			counter++;
 			const junitPath = join(testRoot, `junit-${counter}.xml`);
@@ -349,18 +389,20 @@ async function main() {
 				unit.kind === "node"
 					? { ...env, NODE_OPTIONS: `--test-reporter=junit --test-reporter-destination=${junitPath}` }
 					: env;
-			appendFileSync(options.logPath, `\n===== ${unit.name}: ${unit.command.join(" ")} =====\n`);
+			const command = capsh ? wrapForCapDrop(unit.command, capsh) : unit.command;
+			appendFileSync(options.logPath, `\n===== ${label}: ${command.join(" ")} =====\n`);
 			const run = await runCommand({
-				command: unit.command,
+				command,
 				cwd: ROOT,
 				env: unitEnv,
 				logPath: options.logPath,
-				timeoutMs: UNIT_TIMEOUT_MS,
+				timeoutMs: timeout.timeoutMs,
+				budgetLimited: timeout.budgetLimited,
 				onChild: (child) => {
 					activeChild = child;
 				},
 			});
-			appendFileSync(options.logPath, `\n===== ${unit.name}: exit ${run.exit ?? run.signal ?? "unknown"} =====\n`);
+			appendFileSync(options.logPath, `\n===== ${label}: exit ${run.exit ?? run.signal ?? "unknown"} =====\n`);
 			let junitXml = null;
 			if (unit.kind === "node" && existsSync(junitPath)) junitXml = readFileSync(junitPath, "utf8");
 			const spawnError =
@@ -368,16 +410,52 @@ async function main() {
 					? `interrupted by ${interrupted}`
 					: (run.spawnError ?? (run.exit === null && !run.timedOut ? `killed by ${run.signal}` : null));
 			const result = analyseUnit(unit, { ...run, spawnError, junitXml });
-			results.push(result);
+			const seconds = secondsSince(unitStart);
 			console.log(
-				`e-verify: ${unit.name}: ${result.passed} passed, ${result.failed} failed, exit ${result.exit} (${secondsSince(unitStart).toFixed(1)}s)`,
+				`e-verify: ${label}: ${result.passed} passed, ${result.failed} failed, exit ${result.exit} (${seconds.toFixed(1)}s)`,
 			);
+			return { result, seconds };
+		};
+
+		const firstSeconds = [];
+		for (const unit of units) {
+			const executed = await executeUnit(unit, unit.name);
+			results.push(executed.result);
+			firstSeconds.push(executed.seconds);
+		}
+
+		// Rerun once every unit that has a new failure (owner rule: a failure must happen twice to be red).
+		const knownIds = new Set(entries.map((entry) => entry.id));
+		const flakyIds = [];
+		for (let index = 0; index < units.length; index++) {
+			if (!results[index].failedIds.some((id) => !knownIds.has(id))) continue;
+			if (interrupted) {
+				state.rerunSkipped ??= "interrupted";
+				break;
+			}
+			if (!rerunAllowed({ remainingSeconds: remainingMs() / 1000, firstSeconds: firstSeconds[index] })) {
+				state.rerunSkipped ??= "time budget";
+				console.log(`e-verify: rerun of ${units[index].name} skipped: time budget`);
+				continue;
+			}
+			const rerun = await executeUnit(units[index], `${units[index].name} (rerun)`);
+			state.reruns.push({
+				name: units[index].name,
+				exit: rerun.result.exit,
+				passed: rerun.result.passed,
+				failed: rerun.result.failed,
+				seconds: rerun.seconds,
+			});
+			const merged = mergeRerun(results[index], rerun.result, knownIds);
+			results[index] = merged.result;
+			flakyIds.push(...merged.flakyIds);
 		}
 
 		const allFailed = results.flatMap((result) => result.failedIds);
 		const completedPrefixes = results.filter((result) => result.clean).map((result) => `${result.name}/`);
 		const comparison = compareFailures({ failedIds: allFailed, entries, completedPrefixes });
-		state.known = comparison.known;
+		const flaky = [...new Set(flakyIds)];
+		state.known = { ...comparison.known, flaky };
 		state.workspaces = results.map((result) => ({
 			name: result.name,
 			passed: result.passed,
@@ -391,6 +469,7 @@ async function main() {
 			failed: failedTotal,
 			known: comparison.knownFailedIds.length,
 			newCount: comparison.newIds.length,
+			flaky: flaky.length,
 		});
 		state.testSummary = summary;
 		const strictFixed = options.strict && comparison.known.fixed.length > 0;
@@ -399,6 +478,11 @@ async function main() {
 		extraLines = [...comparison.newIds.slice(0, PRINT_LIMIT).map((id) => `NEW  ${id}`)];
 		if (comparison.newIds.length > PRINT_LIMIT)
 			extraLines.push(`NEW  (+${comparison.newIds.length - PRINT_LIMIT} more, see ${options.logPath})`);
+		extraLines.push(...flaky.slice(0, PRINT_LIMIT).map((id) => `FLAKY  ${id} (passed on rerun)`));
+		if (flaky.length > PRINT_LIMIT) extraLines.push(`FLAKY  (+${flaky.length - PRINT_LIMIT} more, see ${options.logPath})`);
+		if (state.rerunSkipped && comparison.newIds.length > 0) {
+			extraLines.push(`e-verify: rerun skipped (${state.rerunSkipped}), first-run new ids stay NEW`);
+		}
 		extraLines.push(
 			...comparison.known.fixed.map(
 				(id) => `FIXED  ${id}${options.strict ? " (strict: remove it from the known file)" : ""}`,
@@ -431,6 +515,9 @@ async function main() {
 			steps: state.steps,
 			known: state.known,
 			workspaces: state.workspaces,
+			capDrop: state.capDrop,
+			reruns: state.reruns,
+			rerunSkipped: state.rerunSkipped,
 		});
 		try {
 			writeReportAtomic(REPORT_PATH, report);

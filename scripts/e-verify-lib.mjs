@@ -19,7 +19,7 @@ import {
 import { basename, delimiter, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 
 export const KNOWN_SCHEMA = "e-known-failures/v1";
-export const KNOWN_CLASSES = ["root-eacces", "catalog-drift", "env"];
+export const KNOWN_CLASSES = ["catalog-drift", "env"];
 export const GIT_OPERATION_MARKERS = [
 	"CHERRY_PICK_HEAD",
 	"MERGE_HEAD",
@@ -29,6 +29,13 @@ export const GIT_OPERATION_MARKERS = [
 	"sequencer",
 ];
 export const MAX_REPORTED_NEW = 50;
+export const CAP_DROP_CAPABILITIES = ["cap_dac_override", "cap_dac_read_search"];
+export const CAPSH_FALLBACKS = ["/usr/sbin/capsh", "/sbin/capsh"];
+export const DEFAULT_BUDGET_SECONDS = 2700;
+export const UNIT_TIMEOUT_MS = 20 * 60 * 1000;
+const RERUN_FACTOR = 1.5;
+const RERUN_MARGIN_SECONDS = 30;
+const SUITE_ERROR_MARKER = "(suite error:";
 const MAX_SUMMARY_LENGTH = 199;
 const MAX_REASON_LENGTH = 160;
 
@@ -298,7 +305,7 @@ export function analyseUnit(unit, run) {
 	const errors = [...collected.errors];
 	if (run.timedOut) {
 		runnable = false;
-		errors.push("timed out");
+		errors.push(run.budgetLimited ? "timed out at the time budget" : "timed out");
 	}
 	if (run.spawnError) {
 		runnable = false;
@@ -381,15 +388,26 @@ export function compareFailures({ failedIds, entries, completedPrefixes }) {
 // Report
 // ---------------------------------------------------------------------------
 
-export function buildTestSummary({ passed, failed, known, newCount }) {
-	return `${passed} passed, ${failed} failed (${known} known, ${newCount} new)`;
+export function buildTestSummary({ passed, failed, known, newCount, flaky = 0 }) {
+	const flakyPart = flaky > 0 ? `, ${flaky} flaky` : "";
+	return `${passed} passed, ${failed} failed (${known} known, ${newCount} new${flakyPart})`;
 }
 
 function clipSummary(summary) {
 	return summary.length > MAX_SUMMARY_LENGTH ? `${summary.slice(0, MAX_SUMMARY_LENGTH - 3)}...` : summary;
 }
 
-export function buildReport({ commit, startedAt, skipBuild, steps, known, workspaces }) {
+export function buildReport({
+	commit,
+	startedAt,
+	skipBuild,
+	steps,
+	known,
+	workspaces,
+	capDrop = null,
+	reruns = [],
+	rerunSkipped = null,
+}) {
 	const report = { commit, startedAt, mode: "full" };
 	if (skipBuild) report.build = "skipped";
 	report.steps = steps.map((step) => ({
@@ -398,8 +416,15 @@ export function buildReport({ commit, startedAt, skipBuild, steps, known, worksp
 		seconds: Math.round(step.seconds * 10) / 10,
 		summary: clipSummary(step.summary),
 	}));
-	report.known = { ...known, new: known.new.slice(0, MAX_REPORTED_NEW) };
+	report.known = {
+		...known,
+		new: known.new.slice(0, MAX_REPORTED_NEW),
+		flaky: (known.flaky ?? []).slice(0, MAX_REPORTED_NEW),
+	};
 	report.workspaces = workspaces;
+	report.capDrop = capDrop;
+	report.reruns = reruns.map((rerun) => ({ ...rerun, seconds: Math.round(rerun.seconds * 10) / 10 }));
+	if (rerunSkipped) report.rerunSkipped = rerunSkipped;
 	return report;
 }
 
@@ -408,6 +433,115 @@ export function writeReportAtomic(path, report) {
 	const temp = `${path}.${process.pid}.tmp`;
 	writeFileSync(temp, `${JSON.stringify(report, null, 2)}\n`);
 	renameSync(temp, path);
+}
+
+// ---------------------------------------------------------------------------
+// Root permission drop (test units only)
+// ---------------------------------------------------------------------------
+
+// Root ignores file modes. Without cap_dac_override and cap_dac_read_search, root gets the permission
+// errors that the tests expect. "exec "$0" "$@"" passes the argv through bash without shell quoting.
+export function wrapForCapDrop(command, capshPath) {
+	return [capshPath, `--drop=${CAP_DROP_CAPABILITIES.join(",")}`, "--", "-c", 'exec "$0" "$@"', ...command];
+}
+
+// Reads the CapEff line of /proc/self/status. Bit 1 is cap_dac_override, bit 2 is cap_dac_read_search,
+// so the mask 0x6 must be 0. Returns null when there is no usable CapEff line.
+export function capEffDacCleared(statusText) {
+	const match = String(statusText ?? "").match(/^CapEff:\s*([0-9a-fA-F]+)\s*$/m);
+	if (!match) return null;
+	return (BigInt(`0x${match[1]}`) & 0x6n) === 0n;
+}
+
+// ---------------------------------------------------------------------------
+// Rerun of a unit with a new failure
+// ---------------------------------------------------------------------------
+
+const hasSuiteError = (result) => result.failedIds.some((id) => id.includes(SUITE_ERROR_MARKER));
+
+// first and rerun are analyseUnit results of the same unit. knownIds is a Set of listed ids.
+// Returns { result, flakyIds }. See scripts/E-VERIFY.md for the rule.
+export function mergeRerun(first, rerun, knownIds) {
+	// (a) The first run had a suite error: the rerun replaces the unit result completely.
+	if (hasSuiteError(first)) return { result: { ...rerun, failedIds: [...rerun.failedIds] }, flakyIds: [] };
+	// (b) Only the rerun has a suite error: keep the first counts and fail closed.
+	if (hasSuiteError(rerun)) {
+		const failedIds = [...first.failedIds, ...rerun.failedIds.filter((id) => id.includes(SUITE_ERROR_MARKER))];
+		return { result: { ...first, failedIds, failed: failedIds.length, clean: false }, flakyIds: [] };
+	}
+	// (c) Both runs are clean. A first-run new id stays new only if it fails again. Known ids come from the first run.
+	const firstNew = first.failedIds.filter((id) => !knownIds.has(id));
+	const rerunFailed = new Set(rerun.failedIds);
+	const firstFailed = new Set(first.failedIds);
+	const flakyFromFirst = firstNew.filter((id) => !rerunFailed.has(id));
+	const flakyOnlyRerun = rerun.failedIds.filter((id) => !firstFailed.has(id) && !knownIds.has(id));
+	const flakySet = new Set(flakyFromFirst);
+	const failedIds = first.failedIds.filter((id) => !flakySet.has(id));
+	return {
+		result: { ...first, passed: first.passed + flakyFromFirst.length, failed: failedIds.length, failedIds },
+		flakyIds: [...flakyFromFirst, ...flakyOnlyRerun],
+	};
+}
+
+// ---------------------------------------------------------------------------
+// Total time budget
+// ---------------------------------------------------------------------------
+
+// Positive integer of seconds, or null. Only plain digits count.
+export function parseBudgetSeconds(text) {
+	if (typeof text !== "string" || !/^[1-9]\d*$/.test(text)) return null;
+	const value = Number(text);
+	return Number.isSafeInteger(value) ? value : null;
+}
+
+export function budgetNotRunMessage(budgetSeconds) {
+	return `not run, time budget of ${budgetSeconds}s reached`;
+}
+
+// Timeout of one command: the smaller of the cap and the remaining budget. No start when nothing remains.
+export function unitTimeout(remainingMs, capMs) {
+	if (!(remainingMs > 0)) return { canStart: false, timeoutMs: 0, budgetLimited: true };
+	if (remainingMs < capMs) return { canStart: true, timeoutMs: remainingMs, budgetLimited: true };
+	return { canStart: true, timeoutMs: capMs, budgetLimited: false };
+}
+
+// A rerun starts only when more than 1.5 x the first run plus 30 seconds remain.
+export function rerunAllowed({ remainingSeconds, firstSeconds }) {
+	return remainingSeconds > firstSeconds * RERUN_FACTOR + RERUN_MARGIN_SECONDS;
+}
+
+// ---------------------------------------------------------------------------
+// Command line
+// ---------------------------------------------------------------------------
+
+export function parseCliArgs(argv, { defaultLogPath }) {
+	const options = {
+		strict: false,
+		skipBuild: false,
+		logPath: defaultLogPath,
+		budget: DEFAULT_BUDGET_SECONDS,
+		help: false,
+	};
+	const budgetFrom = (value) => {
+		const seconds = parseBudgetSeconds(value);
+		if (seconds === null) throw new Error("--budget needs a positive integer of seconds");
+		return seconds;
+	};
+	for (let index = 0; index < argv.length; index++) {
+		const arg = argv[index];
+		if (arg === "--strict") options.strict = true;
+		else if (arg === "--skip-build") options.skipBuild = true;
+		else if (arg === "--help" || arg === "-h") options.help = true;
+		else if (arg === "--log") {
+			const value = argv[++index];
+			if (!value) throw new Error("--log needs a path");
+			options.logPath = resolve(value);
+		} else if (arg.startsWith("--log=")) options.logPath = resolve(arg.slice("--log=".length));
+		else if (arg === "--budget") options.budget = budgetFrom(argv[++index]);
+		else if (arg.startsWith("--budget=")) options.budget = budgetFrom(arg.slice("--budget=".length));
+		else throw new Error(`unknown option ${arg}`);
+	}
+	return options;
 }
 
 // ---------------------------------------------------------------------------
