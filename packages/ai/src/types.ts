@@ -969,8 +969,12 @@ export interface BedrockCompat {
 
 /** Compatibility settings for the Google Generative AI and Vertex APIs. */
 export interface GoogleCompat {
-	/** Whether the model enforces strict tools through Gemini's VALIDATED function-calling mode. Default: true for model IDs containing gemini-3 or a later version, false otherwise. Set true for Gemini 3+ models served under IDs without the version. */
+	/** Whether the model enforces strict tools through Gemini's VALIDATED function-calling mode. The built-in catalog sets it for Gemini 3 and later. When omitted: true for model IDs containing gemini-3 or a later version, false otherwise. Set true for Gemini 3+ models served under IDs without the version. */
 	supportsStrictMode?: boolean;
+	/** How the model takes its thinking setting. "level" sends thinkingConfig.thinkingLevel (Gemini 3 and later, Gemma 4), "budget" sends thinkingConfig.thinkingBudget in tokens (Gemini 2.5). The built-in catalog sets it. When omitted: "level" for model IDs of Gemini 3 Pro or Flash, Gemini 4 or later, gemini-flash-latest, gemini-flash-lite-latest and Gemma 4, "budget" otherwise. */
+	thinkingConfig?: "level" | "budget";
+	/** Whether function calls and responses must carry the tool call ID. The built-in catalog sets it for Gemini 3 and later. When omitted: true for model IDs containing gemini-3 or a later version and for claude-* and gpt-oss-* models, false otherwise. */
+	requiresToolCallId?: boolean;
 }
 
 /** Compatibility settings for the Mistral chat API. */
