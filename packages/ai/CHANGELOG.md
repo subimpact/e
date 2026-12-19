@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- Gemini API flags come from the catalog, not from the model ID, so unversioned Gemini IDs get thinking levels, tool call IDs and strict tools. `GoogleCompat` gains `thinkingConfig` and `requiresToolCallId`; compat-schema.ts stays out (upstream ab4f5645a).
+- Gemini rolling aliases take their data from their own models.dev entries (upstream 559d3127f).
+- The catalog generator no longer loads the Google API runtime or another workspace package (upstream f85707971, f187ebbdd).
+- Catalog corrections for models their provider no longer lists are removed (upstream #13223).
+- Tests no longer name models that left the catalog (upstream 6744d7d57, 428600779).
+
 ## [0.100.11] - 2026-12-15
 
 ### Added

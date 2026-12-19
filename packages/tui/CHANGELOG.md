@@ -4,6 +4,8 @@
 
 ### Fixed
 
+- The `visibleWidth` cache is larger (upstream #13078).
+- Fuzzy search ranks a model word followed by its version at that word (upstream #13302, f2fd9fe4f).
 - Box-drawing characters use the simple width fast path (upstream #12883).
 - Wrap, truncate and compositing skip `Intl.Segmenter` for standalone characters (upstream #12990).
 - Regular-mode frames reuse unchanged rows above the screen (upstream #12991).

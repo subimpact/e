@@ -2,6 +2,20 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- The session name stays between frames (upstream #13078).
+- The package update check no longer lets ssh prompt over the TUI (upstream #13081).
+- OAuth refreshes of a replaced session's model runtime finish at exit, and `/login` then `/new` no longer reports a false refresh timeout (upstream #13085, 7df308e0b).
+- PowerShell tool commands run with PowerShell 7 telemetry turned off (upstream #13102).
+- The shell found on Windows is kept while its file exists (upstream #13103).
+- The file tools share one path lookup rule: Unicode spaces are kept, the path as written is tried first, file URL forms round-trip, and lookups run in queue order and stop on abort (upstream 74be1a014, 0eff2eb14, b6ec42098, 53128d97f, ef38d6842).
+- Ctrl+G shows the full transcript while the external editor is open in fullscreen mode (upstream 68caa28ec).
+- Thinking level descriptions no longer show token counts (upstream #13372).
+- Scoped model availability is kept, and a scoped refresh drops stale models (upstream d88ca8666, 4a3cb6112).
+- The top of the chat is marked after a live compaction (upstream #13381).
+- minimatch 11.0.13 for an npm audit advisory (upstream e8cc12fd1, minimatch part only).
+
 ## [0.100.11] - 2026-12-15
 
 ### Added
