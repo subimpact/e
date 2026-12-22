@@ -2,21 +2,7 @@
 
 ## [Unreleased]
 
-### Fixed
-
-- The session name stays between frames (upstream #13078).
-- The package update check no longer lets ssh prompt over the TUI (upstream #13081).
-- OAuth refreshes of a replaced session's model runtime finish at exit, and `/login` then `/new` no longer reports a false refresh timeout (upstream #13085, 7df308e0b).
-- PowerShell tool commands run with PowerShell 7 telemetry turned off (upstream #13102).
-- The shell found on Windows is kept while its file exists (upstream #13103).
-- The file tools share one path lookup rule: Unicode spaces are kept, the path as written is tried first, file URL forms round-trip, and lookups run in queue order and stop on abort (upstream 74be1a014, 0eff2eb14, b6ec42098, 53128d97f, ef38d6842).
-- Ctrl+G shows the full transcript while the external editor is open in fullscreen mode (upstream 68caa28ec).
-- Thinking level descriptions no longer show token counts (upstream #13372).
-- Scoped model availability is kept, and a scoped refresh drops stale models (upstream d88ca8666, 4a3cb6112).
-- The top of the chat is marked after a live compaction (upstream #13381).
-- minimatch 11.0.13 for an npm audit advisory (upstream e8cc12fd1, minimatch part only).
-
-## [0.100.11] - 2026-12-15
+## [0.100.11] - 2026-12-22
 
 ### Added
 
@@ -24,7 +10,7 @@
 
 ### Changed
 
-- The bundled model catalog follows models.dev as of 2026-12-13. New entries include GPT-6.3 Astra (OpenAI, OpenAI Codex, Azure, Bedrock, GitHub Copilot, OpenCode, Radius, Vercel AI Gateway), GLM-5.4 on Bedrock, `kimi-k3.1-pro` on Qwen Token Plan, `mimo-v2.6-pro-ultraspeed` on Xiaomi Token Plan, Muse Ember 1.1 (Meta, OpenCode, Vercel AI Gateway) and Fireworks spot routers. Entries that left models.dev are gone, among them OpenAI and Azure `gpt-5`, `gpt-5-mini`, `gpt-5-nano`, `gpt-5-pro`, `o3` and `o3-pro`, the Radius `balanced`, `cheap` and `precise` models, GitHub Copilot `gemini-4-argon` and `kimi-k3`, OpenCode `claude-sonnet-4-5`, and z.ai `glm-4.7`, `glm-5-turbo` and `glm-5.2`.
+- The bundled model catalog follows models.dev as of 2026-12-20. New entries include GPT-6.3 Astra (OpenAI, OpenAI Codex, Azure, Bedrock, GitHub Copilot, OpenCode, Radius, Vercel AI Gateway), Gemini Helium (Google, GitHub Copilot, OpenCode, Radius, Vercel AI Gateway), the DeepSeek V4.1 Flash 1214 snapshot (Baseten, Cloudflare, Fireworks, Hugging Face, Qwen Token Plan, Radius, Together, Vercel AI Gateway), `mistral-5-flash` and `mistral-5-nano` (Mistral, Radius, Vercel AI Gateway), `MiniMax-M4-Highspeed`, GLM-5.4 on Bedrock, `kimi-k3.1-pro` on GitHub Copilot and Qwen Token Plan, `mimo-v2.6-pro-ultraspeed` on Xiaomi Token Plan, Muse Ember 1.1 (Meta, OpenCode, Vercel AI Gateway) and Fireworks spot routers. Entries that left models.dev are gone, among them OpenAI and Azure `gpt-5`, `gpt-5-mini`, `gpt-5-nano`, `gpt-5-pro`, `o3` and `o3-pro`, the Radius `balanced`, `cheap` and `precise` models, GitHub Copilot `gemini-4-argon` and `kimi-k3`, OpenCode `claude-sonnet-4-5`, Cloudflare AI Gateway `claude-sonnet-4-5`, `gpt-5` and `o3`, Together `Qwen3.6-Plus`, `Qwen3.7-Max`, `Qwen3.7-Plus`, `Qwen3.8-Flash` and `Qwen4-Max`, the Muse Spark contributor models, and z.ai `glm-4.7`, `glm-5-turbo` and `glm-5.2`.
 
 ### Fixed
 
@@ -41,9 +27,20 @@
 - Session files, RPC JSONL and the llama.cpp model event stream read long lines in linear time (upstream #12451).
 - llama.cpp: `/thinking` offers the effort levels that the chat template renders and sends them with `enable_thinking` in `chat_template_kwargs`, and sleeping and unloaded models keep their thinking support (upstream #12992, #12994).
 - Markdown links to files resolve against the session working directory, and links that point nowhere show as plain text (upstream 119d5c9e1).
-- minimatch 11.0.9 (GHSA-c859-jr93-m5j4) (upstream 1808cda60).
 - TUI: box-drawing characters use the simple width fast path, wrap, truncate and compositing skip `Intl.Segmenter` for standalone characters, regular-mode frames reuse unchanged rows above the screen, the editor forgets a removed completion trigger, cursor movement and rendering share one cached editor layout, and Editor and Input keep at most 1,000 undo steps (upstream #12883, #12990, #12991, 9a8fec8ad, #13054, #13059).
-- Provider fixes bundled from e's `ai` package: GPT-6.3 Astra for OpenAI and OpenAI Codex; Qwen Token Plan thinking can be turned off and toggle-only thinking is capped; Google uses @google/genai 3.6.1, xhigh works on Gemini 4 Hydrogen and Neon, new finish reasons end as errors, and Vertex Gemini 2.5 Flash-Lite uses its own thinking budgets; `onResponse` also reports HTTP error responses of SDK-based providers; Anthropic, Mistral, OpenAI Codex and pi-messages decode server-sent events in linear time. See `packages/ai/CHANGELOG.md`.
+- The footer keeps the session name between frames and no longer reads the whole session for each frame, and the TUI width cache holds 4,096 lines, so long sessions redraw faster (upstream #13078).
+- The package update check no longer lets ssh prompt over the TUI (upstream #13081).
+- OAuth refreshes of a replaced session's model runtime finish at exit, and `/login` then `/new` no longer reports a false refresh timeout (upstream #13085, 7df308e0b).
+- PowerShell tool commands run with PowerShell 7 telemetry turned off (upstream #13102).
+- The shell found on Windows is kept while its file exists (upstream #13103).
+- The file tools share one path lookup rule: Unicode spaces are kept, the path as written is tried first, file URL forms round-trip, and lookups run in queue order and stop on abort (upstream 74be1a014, 0eff2eb14, b6ec42098, 53128d97f, ef38d6842).
+- Ctrl+G shows the full transcript while the external editor is open in fullscreen mode (upstream 68caa28ec).
+- Thinking level descriptions no longer show token counts (upstream #13372).
+- Scoped model availability is kept, and a scoped refresh drops stale models (upstream d88ca8666, 4a3cb6112).
+- After a compaction in an open session, a box at the top of the chat says that earlier messages were compacted (upstream #13381).
+- minimatch 11.0.13 (GHSA-c859-jr93-m5j4 and a later npm audit advisory) (upstream 1808cda60, e8cc12fd1).
+- `/model` search ranks a model word followed by its version at that word: `opus55`, `55opus` and `opus5` list Claude Opus 5.5 first (upstream #13302, f2fd9fe4f).
+- Provider fixes bundled from e's `ai` package: GPT-6.3 Astra for OpenAI and OpenAI Codex; Qwen Token Plan thinking can be turned off and toggle-only thinking is capped; Google uses @google/genai 3.6.1, xhigh works on Gemini 4 Hydrogen and Neon, new finish reasons end as errors, and Vertex Gemini 2.5 Flash-Lite uses its own thinking budgets; `onResponse` also reports HTTP error responses of SDK-based providers; Anthropic, Mistral, OpenAI Codex and pi-messages decode server-sent events in linear time; Gemini API flags and rolling aliases come from the catalog, so unversioned Gemini IDs get thinking levels, tool call IDs and strict tools. See `packages/ai/CHANGELOG.md`.
 
 ## [0.100.10] - 2026-12-08
 
