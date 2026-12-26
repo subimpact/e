@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+### Added
+
+- Added Claude Opus 5.6 and Claude Sonnet 5.6 to the Anthropic catalog, with their effort levels and prices (upstream d115dd497).
+
+### Fixed
+
+- Fixed Claude 5.6 requests that failed when a strict tool schema has keywords outside JSON Schema: the Anthropic and Bedrock adapters now send preferred strict tools non-strict and retry, as for the strict tool limits (upstream 0f4cef67b).
+- Fixed the `schema_enforcement_failed` stop reason: it is now a retryable error instead of "Unhandled stop reason", and the session sends its preferred strict tools non-strict from the next request on (upstream 0f4cef67b).
+
 ## [0.100.11] - 2026-12-22
 
 ### Added

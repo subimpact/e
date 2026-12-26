@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- Fixed the bash tool run time on a timeout after the shell exited: the clock and the deadline now start when `spawn()` returns, not after the setup that follows it (upstream 12bc72fe5).
+- Fixed a moderate ReDoS in version range parsing by updating the bundled `semver` to 7.8.6 ([GHSA-rfgr-cjwv-66j6](https://github.com/advisories/GHSA-rfgr-cjwv-66j6), upstream 2236bf3ad).
+
 ## [0.100.11] - 2026-12-22
 
 ### Added
