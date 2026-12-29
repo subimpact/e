@@ -2,10 +2,21 @@
 
 ## [Unreleased]
 
+## [0.100.12] - 2026-12-29
+
+### Added
+
+- Claude Opus 5.6 and Claude Sonnet 5.6 on Anthropic, Amazon Bedrock, GitHub Copilot, Cloudflare AI Gateway, OpenCode, Radius and Vercel AI Gateway (upstream d115dd497).
+
+### Changed
+
+- The bundled model catalog follows models.dev as of 2026-12-27. Other new entries include GLM-5.4 (Fireworks, Hugging Face), Hy4.1 Flash (Fireworks, Hugging Face, Vercel AI Gateway), Kimi K3.2 Flash (Kimi Coding, OpenCode Go, Vercel AI Gateway), SubQ Savant 1.5 (OpenCode, OpenCode Go, Vercel AI Gateway) and `qwen4-35b-a3b` on Qwen Token Plan. Entries that left models.dev are gone. On Amazon Bedrock these are the IDs without a region prefix for Claude Haiku 4.5, Sonnet 4.5, Opus 4.1, Opus 4.5, Fable 5.1 and Fable 5.2, Nova 2 Lite, Llama 4 and Pixtral Large; use an ID with a region prefix such as `us.` or `global.` where Bedrock has one. Also gone are the Bedrock Palmyra X4 and X5 entries without a prefix, `subq-savant-1.4-free` on OpenCode, and Kimi K2.7 Code and `claude-opus-4.8-fast` on Vercel AI Gateway, and Ling 3.0 Flash and Inkling Small on Hugging Face. Gemini 4 Argon on Google has an output limit of 65,536 tokens.
+
 ### Fixed
 
 - Fixed the bash tool run time on a timeout after the shell exited: the clock and the deadline now start when `spawn()` returns, not after the setup that follows it (upstream 12bc72fe5).
 - Fixed a moderate ReDoS in version range parsing by updating the bundled `semver` to 7.8.6 ([GHSA-rfgr-cjwv-66j6](https://github.com/advisories/GHSA-rfgr-cjwv-66j6), upstream 2236bf3ad).
+- Provider fixes bundled from e's `ai` package: when Claude 5.6 rejects a strict tool schema that has keywords outside JSON Schema, the Anthropic and Bedrock adapters send the preferred strict tools non-strict and retry; the `schema_enforcement_failed` stop reason is a retryable error instead of "Unhandled stop reason". See `packages/ai/CHANGELOG.md`.
 
 ## [0.100.11] - 2026-12-22
 

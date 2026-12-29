@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.100.12] - 2026-12-29
+
 ### Added
 
 - Added Claude Opus 5.6 and Claude Sonnet 5.6 to the Anthropic catalog, with their effort levels and prices (upstream d115dd497).
